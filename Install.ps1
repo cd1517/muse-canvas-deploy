@@ -4,12 +4,22 @@
     [string]$DataDirectory = '',
     [switch]$AutoStart,
     [switch]$NoShortcut,
-    [switch]$SkipQwen
+    [switch]$SkipQwen,
+    # Older update helpers still supply this flag. It cannot authorize stopping a running instance.
+    [switch]$CloseRunning,
+    [switch]$NoDesktopShortcut,
+    [switch]$DefaultDataOnDestinationDrive,
+    [switch]$InstallClaudeCode,
+    [string]$ClaudeSkipEvent
 )
+if ($env:MUSECANVAS_GUI_SETUP -eq '1') { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }
 $ErrorActionPreference = 'Stop'
 $installLock = $null
+$dataLock = $null
 $movedQwenBackups = [Collections.Generic.List[object]]::new()
 $installSwapped = $false
+$portState = $null
+
 try {
 $source = $PSScriptRoot
 $Destination = [IO.Path]::GetFullPath($Destination)
@@ -41,10 +51,10 @@ $prevInstance = $null
 if ($hadInstall) {
     $prevInstancePath = Join-Path $Destination 'instance.json'
     if (!(Test-Path -LiteralPath $prevInstancePath)) { throw '旧版缺少数据目录记录，已停止覆盖。请联系维护者确认原来的数据位置。' }
-    try { $prevInstance = Get-Content -Raw -Encoding UTF8 -LiteralPath $prevInstancePath | ConvertFrom-Json }
+    try { $previousInstallation = Get-MuseCanvasInstalledInstance $Destination -RequireData }
     catch { throw ('旧版的数据目录记录读不出来，已停止覆盖。请联系维护者处理。' + "`n详情：" + $_.Exception.Message) }
-    if (!$prevInstance.dataDirectory -or !(Test-Path -LiteralPath $prevInstance.dataDirectory -PathType Container)) { throw '旧版记录的数据目录不存在，已停止覆盖。请先确认原来的数据位置。' }
-    $prevDataDirectory = [string]$prevInstance.dataDirectory
+    $prevInstance = $previousInstallation.Instance
+    $prevDataDirectory = $previousInstallation.DataDirectory
     if (!$PSBoundParameters.ContainsKey('ForUser') -and $prevInstance.forUser) { $ForUser = [string]$prevInstance.forUser }
 }
 if ((Test-Path -LiteralPath $Destination) -and -not $hadInstall) {
@@ -52,21 +62,30 @@ if ((Test-Path -LiteralPath $Destination) -and -not $hadInstall) {
     if ($existing.Count -gt 0) { throw ('这个文件夹里有其他文件，已停止覆盖。请选择空文件夹或旧版 MuseCanvas 目录。详情：Destination ' + $Destination + ' already contains other files and is not a MuseCanvas installation, so it will not be overwritten. Choose an empty folder, or the folder of an existing MuseCanvas install.') }
 }
 
-# Resolve the original instance before any staging/config write. Never stop a running user app.
-if (!$DataDirectory) {
-    if ($prevDataDirectory) { $DataDirectory = $prevDataDirectory }
-    else {
-        $localApp = if ($ForUser -ieq $env:USERNAME) { [Environment]::GetFolderPath('LocalApplicationData') } else { Join-Path (Join-Path $env:SystemDrive ('Users\' + $ForUser)) 'AppData\Local' }
-        $DataDirectory = Join-Path $localApp 'MuseCanvas\data'
+# The application keeps using install.json, including the existing web port.
+# Resolve its original directory and browser identity before staging any files.
+if ($hadInstall) {
+    if ($DataDirectory -and (Get-MuseCanvasLocalDataPath $DataDirectory) -ine (Get-MuseCanvasLocalDataPath $prevDataDirectory)) {
+        throw '覆盖安装必须沿用原画布数据目录。请保留原资料并联系维护者。'
     }
+    $originalMode = if ($prevInstance.canvasBrowserProfile) { [string]$prevInstance.canvasBrowserProfile } else { 'legacy-default' }
+    $dataChoice = Get-MuseCanvasExistingData $prevDataDirectory $originalMode $prevInstance.canvasBrowserExecutable
+} else {
+    $requestedDataDirectory = $DataDirectory
+    $dataChoice = Get-MuseCanvasInstallDataChoice $Destination $DataDirectory $ForUser -DefaultDataOnDestinationDrive:$DefaultDataOnDestinationDrive
 }
-$DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
-if ($DataDirectory.TrimEnd('\') -ieq [IO.Path]::GetPathRoot($DataDirectory).TrimEnd('\')) {
-    throw '不能把整个磁盘当作数据文件夹。请选一个独立的文件夹。'
-}
-$DataDirectory = $DataDirectory.TrimEnd('\')
+$DataDirectory = $dataChoice.DataDirectory
 if (Test-PathInside $DataDirectory $Destination) { throw '数据目录不能放在程序安装文件夹里。请先把数据迁到独立文件夹后再升级。' }
 if (Test-PathInside $Destination $DataDirectory) { throw '程序安装文件夹不能放在数据目录里。请选择两个独立的文件夹。' }
+$dataLock = Enter-MuseCanvasInstallLock $DataDirectory
+if (!$hadInstall) {
+    $dataChoice = Get-MuseCanvasInstallDataChoice $Destination $requestedDataDirectory $ForUser -DefaultDataOnDestinationDrive:$DefaultDataOnDestinationDrive
+    if ($dataChoice.DataDirectory -ine $DataDirectory) { throw '原画布数据位置刚发生变化。请重新打开安装程序确认原目录。' }
+}
+if (!$hadInstall -and $dataChoice.Reused) {
+    $oldRoot = if ($dataChoice.PreviousInstall) { $dataChoice.PreviousInstall } else { $Destination }
+    Assert-InstallClosed $oldRoot $DataDirectory
+}
 # Remember a fresh dedicated data folder. An existing arbitrary folder can
 # still be used by an install, but the uninstaller cannot claim its contents.
 $dataMarkerPath = Join-Path $DataDirectory 'musecanvas-data.json'
@@ -81,15 +100,38 @@ if (!$dataDedicated -and $hadInstall -and $prevDataDirectory -ieq $DataDirectory
         } catch { }
     }
 }
-if ($hadInstall) { Assert-InstallClosed $Destination $DataDirectory }
+function Assert-MuseCanvasOfflineUpgrade([string]$InstallRoot, [string]$OriginalDataDirectory, [int]$OriginalWebPort) {
+    try {
+        Assert-InstallClosed $InstallRoot $OriginalDataDirectory
+        if ($OriginalWebPort -gt 0) {
+            # A fixed canvas origin must also be quiet if a service was
+            # launched through an external runtime or its image is unreadable.
+            $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+            if ($listeners.LocalPort -contains $OriginalWebPort) {
+                throw ('原画布端口 {0} 仍有程序在监听。请确认是哪一个程序，正常退出后重试。' -f $OriginalWebPort)
+            }
+        }
+    } catch {
+        throw ('MuseCanvas 还在运行，或无法确认已经退出。请等任务结束并保存画布，通过托盘正常退出 MuseCanvas，再重试安装。' + "`n详情：" + $_.Exception.Message)
+    }
+}
+if ($hadInstall) { Assert-MuseCanvasOfflineUpgrade $Destination $DataDirectory $dataChoice.WebPort }
 $voiceComponent = Join-Path $source 'tts'
 $verifyComponents = Join-Path $source 'scripts\verify-optional-components.cjs'
 $packageNode = Join-Path $source 'node\node.exe'
 if (Test-Path -LiteralPath $voiceComponent) { throw '基础发行包目录内混入了配音组件，请解压到新的空目录。' }
 Write-Output '正在校验基础包签名与自动发布组件。'
-& $packageNode $verifyComponents $source --skip-tts
-if ($LASTEXITCODE -ne 0) { throw '组件签名或文件校验失败，请重新下载完整的基础包。' }
+$packageVersion = Get-MuseCanvasSignedProgramVersion $source
 $oldVoice = $hadInstall -and (Test-Path -LiteralPath (Join-Path $Destination 'tts'))
+$requireQwenMigration = $false
+if ($oldVoice -and $packageVersion -cin @('0.23.8-test6', '0.23.8-test7', '0.23.8-test8', '0.23.8-test9', '0.23.9-test1', '0.23.9-test2', '0.23.9-test3', '0.23.9-test4', '0.23.9-test5', '0.23.9-test6', '0.23.9-test7', '0.23.9-test8', '0.23.9-test9', '0.23.9-test10', '0.23.9-test11', '0.23.9')) {
+    Assert-InstallOverlayPath $Destination ([IO.Path]::GetPathRoot($Destination))
+    $migrationDecision = Invoke-MuseCanvasHiddenCommand $packageNode @($verifyComponents, $source, '--requires-qwen-migration', $Destination)
+    # The hidden command returns raw stdout. Allow one line terminator, never extra output.
+    if ($LASTEXITCODE -ne 0 -or $migrationDecision -isnot [string] -or
+        !($migrationDecision -cmatch '\A(yes|no)(?:\r?\n)?\z')) { throw '旧版千问的程序签名无法核对，已保留原安装。' }
+    $requireQwenMigration = $Matches[1] -ceq 'yes'
+}
 $qwenBackups = @(Get-MuseCanvasUpgradeBackups $Destination $DataDirectory | Where-Object HasVoice | Sort-Object OriginalName -Descending)
 $voiceDonors = @(if ($oldVoice) { $Destination }; foreach ($item in $qwenBackups) { $item.Path })
 $oldMigration = if ($hadInstall) { Read-MuseCanvasQwenMigration $Destination }
@@ -103,7 +145,10 @@ if ($freeBytes -lt $requiredBytes) {
     throw ('{0} 空间不够。这份安装包需要约 {1:N1} GiB 可用空间，当前剩余 {2:N1} GiB。请清理磁盘或选择空间足够的盘。' -f $diskRoot, ($requiredBytes / 1GB), ($freeBytes / 1GB))
 }
 $browserConfig = Join-Path $DataDirectory 'browser.json'
-$browser = Invoke-BrowserLookup $source $browserConfig
+$browser = $dataChoice.BrowserExecutable
+if ($browser) {
+    if (!(Test-Path -LiteralPath $browser -PathType Leaf)) { throw '找不到原画布使用的浏览器。请重新安装原浏览器，原画布数据已保留。' }
+} else { $browser = Invoke-BrowserLookup $source $browserConfig }
 
 # 3) Stage the new tree next to the destination and verify it BEFORE the old
 #    install is stopped or moved. A broken source therefore changes nothing.
@@ -115,9 +160,8 @@ $allowedParent = Split-Path -Parent $Destination
 if (!(Test-PathInside $staging $allowedParent) -or !(Test-PathInside $backup $allowedParent)) { throw '安装临时目录不正确，已停止安装。' }
 # 0.23.2: keep a copy log. Before, /NFL /NDL + Out-Null left nothing to look at when the copy failed
 # (robocopy 16 = nothing copied; usually antivirus real-time protection or a half-extracted package).
-$copyLogDir = Join-Path $DataDirectory 'logs'
-try { New-Item -ItemType Directory -Force -Path $copyLogDir | Out-Null } catch { $copyLogDir = [IO.Path]::GetTempPath() }
-$copyLog = Join-Path $copyLogDir ('install-copy-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+$copyLogDir = if (Test-Path -LiteralPath $allowedParent -PathType Container) { $allowedParent } else { [IO.Path]::GetTempPath() }
+$copyLog = Join-Path $copyLogDir ('.muse-install-copy-' + $stamp + '.log')
 $copyCode = Invoke-InstallStagingCopy $source $staging $copyLog $packageBytes
 if ($copyCode -ge 8) {
     Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
@@ -130,24 +174,36 @@ if ($copyCode -ge 8) {
            $detail + "`n完整复制日志：" + $copyLog + "`n（Staging copy failed, robocopy " + $copyCode + '. Nothing was changed.）')
 }
 Remove-Item -LiteralPath $copyLog -Force -ErrorAction SilentlyContinue  # success: no need to keep it
-$missingStaged = Get-MissingRequired $staging
-if ($missingStaged.Count -gt 0) { Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue; throw ('安装文件不完整，旧版没有改动。详情：Staged copy is incomplete (missing: ' + ($missingStaged -join ', ') + '). Nothing was changed.') }
+function Assert-CompleteInstallStaging([string]$Reason = '') {
+    $missingStaged = Get-MissingRequired $staging
+    if ($Reason) { Assert-InstallOverlayPath $staging $diskRoot }
+    if ($missingStaged.Count -gt 0 -or $Reason) { Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+        if ($Reason) { throw $Reason }
+        throw ('安装文件不完整，旧版没有改动。详情：Staged copy is incomplete (missing: ' + ($missingStaged -join ', ') + '). Nothing was changed.')
+    }
+}
+Assert-CompleteInstallStaging
 
 if ($voiceDonors.Count) {
     [long]$voiceBytes = 0
     try {
-        $bytesOutput = (& $packageNode $verifyComponents $source --qwen-migration-bytes 2>&1) -join ''
-        $available = [IO.DriveInfo]::new($diskRoot).AvailableFreeSpace
-        if ($LASTEXITCODE -eq 0 -and [long]::TryParse($bytesOutput, [ref]$voiceBytes) -and
-            $voiceBytes -gt 0 -and $available -ge ($voiceBytes + ($requiredBytes - $packageBytes))) {
+        if ($voiceDonors.Count) {
             Write-Output '正在核对旧安装中的千问组件是否与本版本兼容。'
             Assert-InstallOverlayPath $voiceStage $diskRoot
             if (Test-Path -LiteralPath $voiceStage) { throw 'Qwen staging directory already exists.' }
             New-Item -ItemType Directory -Path $voiceStage | Out-Null
             try {
-                foreach ($donor in $voiceDonors) {
+                # Keep the active model for this transition. A backup can hold a different variant.
+                $migrationDonors = if ($requireQwenMigration) { @($Destination) } else { $voiceDonors }
+                foreach ($donor in $migrationDonors) {
                     try {
-                        $null = & $packageNode $verifyComponents $source --stage-qwen-from $donor $voiceStage 2>&1
+                        $bytesOutput = Invoke-MuseCanvasHiddenCommand $packageNode @($verifyComponents, $source, '--qwen-migration-bytes', $donor)
+                        if ($LASTEXITCODE -ne 0 -or $bytesOutput -isnot [string] -or
+                            $bytesOutput -cnotmatch '\A[1-9][0-9]*(?:\r?\n)?\z' -or
+                            ![long]::TryParse($bytesOutput, [ref]$voiceBytes) -or $voiceBytes -le 0) { continue }
+                        $available = [IO.DriveInfo]::new($diskRoot).AvailableFreeSpace
+                        if ($available -lt ($voiceBytes + ($requiredBytes - $packageBytes))) { continue }
+                        $null = Invoke-MuseCanvasHiddenCommand $packageNode @($verifyComponents, $source, '--stage-qwen-from', $donor, $voiceStage)
                         if ($LASTEXITCODE -ne 0) { throw 'Qwen component did not verify.' }
                         [IO.Directory]::Move((Join-Path $voiceStage 'tts'), (Join-Path $staging 'tts'))
                         $migrationStatus = 'awaiting_speech'
@@ -166,6 +222,9 @@ if ($voiceDonors.Count) {
         Write-Output 'Qwen migration: no eligible staged component.'
     }
     if ($migrationStatus -eq 'needs_update') {
+        if ($requireQwenMigration) {
+            Assert-CompleteInstallStaging '千问未能安全迁移，已保留原安装和配音模型。请检查磁盘空间或联系维护人员。'
+        }
         Write-Warning '旧千问组件与本版本不匹配。旧文件会保留在本次升级备份里，可以在画布的配音面板安装当前版本。'
     }
 }
@@ -190,28 +249,25 @@ if ($hadInstall) {
     }
 }
 
-# 5) Recheck immediately before replacing files; AV locks get a bounded retry.
-if ($hadInstall) { Assert-InstallClosed $Destination $DataDirectory }
+# 5) Stage and verify before closing the running version.
+if ($oldRoot) { Assert-InstallClosed $oldRoot $DataDirectory }
 # The runtime launcher needs this same helper after installation.
 Copy-Item -LiteralPath (Join-Path $source 'Installer-Common.ps1') -Destination (Join-Path $staging 'scripts\Installer-Common.ps1') -Force
-# 0.23.4: the browser was already found above; let the second (saving) run reuse it instead of searching again
-if ($browser) { $env:MUSE2API_CHROMIUM = $browser }
-$null = Invoke-BrowserLookup $source $browserConfig -Save
-$marker = [pscustomobject]@{ product = 'MuseCanvas'; version = '0.23.7'; installedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
+if (!$dataChoice.BrowserExecutable) {
+    $originalOverride = $env:MUSE2API_CHROMIUM
+    try {
+        $env:MUSE2API_CHROMIUM = $browser
+        $browser = Invoke-BrowserLookup $source $browserConfig -Save
+    } finally { $env:MUSE2API_CHROMIUM = $originalOverride }
+}
+$marker = [pscustomobject]@{ product = 'MuseCanvas'; version = $packageVersion; installedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
 [IO.File]::WriteAllText((Join-Path $staging 'musecanvas.json'), ($marker | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
 
 # 5b) Pin the instance: record which data directory belongs to this install, so
 # every later Start/Stop/Status - from any Windows account - resolves the same
 # data directory instead of the caller's own profile folder.
-$instance = [pscustomobject]@{ product = 'MuseCanvas'; version = '0.23.7'; installDir = $Destination; dataDirectory = $DataDirectory; forUser = $ForUser }
-
-# Older installations opened the normal browser and already have data there.
-# Only a fresh installation or an existing dedicated installation uses the new profile.
-$canvasBrowserProfile = 'legacy-default'
-if (($hadInstall -and $prevInstance.canvasBrowserProfile -ceq 'dedicated-v1') -or (!$hadInstall -and $dataDedicated)) {
-    $canvasBrowserProfile = 'dedicated-v1'
-}
-$instance | Add-Member -NotePropertyName canvasBrowserProfile -NotePropertyValue $canvasBrowserProfile
+$instance = [pscustomobject]@{ product = 'MuseCanvas'; version = $marker.version; installDir = $Destination; dataDirectory = $DataDirectory; forUser = $ForUser
+    canvasBrowserProfile = $dataChoice.BrowserMode; canvasBrowserExecutable = $browser }
 
 # The already-installed Update-Apply.ps1 can still send the legacy -NoShortcut flag.
 $repairShortcuts = !$NoShortcut -or ($hadInstall -and [IO.Path]::GetFileName($MyInvocation.ScriptName) -ieq 'Update-Apply.ps1')
@@ -229,11 +285,28 @@ if ($repairShortcuts) {
     }
 }
 [IO.File]::WriteAllText((Join-Path $staging 'instance.json'), ($instance | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+# Recheck under both locks after staging. Never use the upgrade to stop an
+# instance, even when a legacy caller requested CloseRunning.
+if ($hadInstall) { Assert-MuseCanvasOfflineUpgrade $Destination $DataDirectory $dataChoice.WebPort }
+# The old instance is closed and both instance locks are held. Commit the plan
+# before swap, so a write failure cannot leave a new program with no configuration.
+$portLock = Enter-MusePortLock
+try {
+    [void][IO.Directory]::CreateDirectory($DataDirectory)
+    $portState = Read-MusePortState (Join-Path $DataDirectory 'install.json') $packageVersion
+    if ($dataChoice.WebPort -and (!$portState.FixedWeb -or $portState.Config.ports.web -ne $dataChoice.WebPort)) {
+        throw '原画布地址刚发生变化，已停止覆盖。'
+    }
+    Save-MusePortPlan $portState $packageVersion
+} finally {
+    $portLock.ReleaseMutex()
+    $portLock.Dispose()
+}
 # The already-installed updater must never see an older Qwen backup in its cleanup glob.
 Protect-MuseCanvasQwenBackups $qwenBackups $movedQwenBackups
 Invoke-InstallSwap $Destination $staging $backup $DataDirectory {
     param([string]$OldRoot, [string]$NewRoot)
-    $plan = & $packageNode $verifyComponents $OldRoot --plan-install-overlay $NewRoot
+    $plan = Invoke-MuseCanvasHiddenCommand $packageNode @($verifyComponents, $OldRoot, '--plan-install-overlay', $NewRoot)
     if ($LASTEXITCODE -ne 0) { throw '旧版程序文件清单无法验证。' }
     ConvertFrom-Json -InputObject ($plan -join "`n")
 } -ReplaceVoiceComponent:$oldVoice
@@ -263,12 +336,17 @@ if ($dataDedicated -and !(Test-Path -LiteralPath $dataMarkerPath) -and (Test-Pat
 Write-Output ('Instance data directory: ' + $DataDirectory)
 if (Test-Path -LiteralPath $backup) { Write-Output ('旧版文件已保留备份：' + $backup) }
 Write-Output ('Installed MuseCanvas to ' + $Destination)
+try { Save-MuseCanvasRetainedData $instance $Destination }
+catch { Write-Warning '已使用原数据目录完成安装，但无法记录下次重装的位置。请保留本次安装目录与数据目录。' }
 
 # 6) Shortcut and optional auto-start.
 if ($repairShortcuts) {
-    try { Update-MuseCanvasShortcuts $Destination $destManage $shortcutOwner -CurrentUserOnly:$currentUserShortcuts }
+    Write-Output '正在更新快捷方式。'
+    try { Update-MuseCanvasShortcuts $Destination $destManage $shortcutOwner -CurrentUserOnly:$currentUserShortcuts -NoDesktop:$NoDesktopShortcut }
     catch { Write-MuseCanvasShortcutWarning }
 }
+try { Set-MuseCanvasUninstallEntry $Destination $marker.version }
+catch { Write-Warning 'Windows 暂时无法登记卸载入口。画布安装已完成。' }
 $existingAutoStart = $null
 if ($hadInstall) {
     $task = Get-ScheduledTask -TaskPath '\' -TaskName 'MuseCanvas' -ErrorAction SilentlyContinue
@@ -302,15 +380,33 @@ if (Test-Path -LiteralPath (Join-Path $Destination '卸载 MuseCanvas.bat') -Pat
 Write-Output 'First run opens the canvas in your browser. Sign in to the generation pool with YOUR OWN Muse account, and connect Codex or Claude with your own account/API key. No account data is included in this package.'
 
 } catch {
-    if (!$installSwapped) { Restore-MuseCanvasQwenBackups $movedQwenBackups }
+    if (!$installSwapped) {
+        Restore-MuseCanvasQwenBackups $movedQwenBackups
+        if ($portState -and ![object]::ReferenceEquals($portState.Current, $portState.Original)) {
+            Write-MusePortFile $portState $portState.Original
+        }
+    }
     if ((Get-Command Test-InstallAccessDenied -ErrorAction SilentlyContinue) -and (Test-InstallAccessDenied $_)) {
         throw ('没有权限写入选中的磁盘。请换一个盘，或右键用管理员身份运行。' + "`n详情：" + $_.Exception.Message)
     }
     if ($_.Exception.Message -match '^[\p{IsCJKUnifiedIdeographs}]') { throw }
     throw ('安装没有完成。请先关闭 MuseCanvas，确认安装文件未被占用后重试。' + "`n详情：" + $_.Exception.Message)
 } finally {
+    if ($dataLock) {
+        $dataLock.ReleaseMutex()
+        $dataLock.Dispose()
+    }
     if ($installLock) {
         $installLock.ReleaseMutex()
         $installLock.Dispose()
     }
+}
+
+# Download the optional CLI after the program install succeeds and releases its locks.
+if ($InstallClaudeCode -and $installSwapped) {
+    $pickedUser = $PSBoundParameters.ContainsKey('ForUser')
+    $claudeOwner = if ($prevInstance -and $prevInstance.shortcutOwnerSid -and (!$pickedUser -or $ForUser -ieq $prevInstance.forUser)) {
+        [string]$prevInstance.shortcutOwnerSid
+    } elseif ($hadInstall -or $pickedUser) { $ForUser } elseif ($shortcutOwner) { $shortcutOwner } else { $ForUser }
+    Invoke-MuseCanvasClaudeSetup $source $claudeOwner $ClaudeSkipEvent
 }

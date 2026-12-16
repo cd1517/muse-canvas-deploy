@@ -8,15 +8,17 @@
 - **Agent 全自动**：一句话全自动生成，批量生成分镜和视频，可以一直续写、一直生成内容。
 - **本地运行**：装在自己的电脑上，作品和数据都在本机。
 
-QQ 技术交流群：**2166068238**（进群备注「AI时代」）
+QQ 技术交流群：**1137838298**（进群备注「AI时代」）
 
 [ai.fylmlgsb.xyz](https://ai.fylmlgsb.xyz)
 
-**Mac（M 芯片）：** [0.23.7 Mac 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.7-mac-arm64)
+**Windows 最新版 0.23.9（12 月 17 日）**：[下载安装包](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9-Setup.exe)，下载后双击就能装。也可以下载 [ZIP 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9.zip)，解压后双击 `双击安装.bat`。两个内容一样，下一个就行。
 
-**最新版：Windows 0.23.7 修复版第二版（12 月 9 日晚）**，[点这里下载](https://github.com/fangrui202575/muse-canvas-deploy/releases/latest/download/MuseCanvas-0.23.7-fix2.zip)。全新安装和覆盖升级用同一个包，不需要先装旧版，画布、账号和素材都会保留。更新内容见 [Release 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.7-fix2)。
+**Mac 最新版 0.23.9（M 芯片）**：[下载](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9-mac-arm64/MuseCanvas-0.23.9-mac-arm64.zip)，解压后双击 `双击安装.command`。
 
-**升级前：** 关掉画布网页，重启一次电脑，再双击安装。安装失败时，先卸载旧版（选保留数据），再安装。
+全新安装和覆盖升级用同一个包，不需要先装旧版，画布、账号和素材都会保留。更新内容见 [Windows 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.9) 和 [Mac 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.9-mac-arm64)。
+
+**升级前：** 等正在跑的任务做完，关掉画布网页，从右下角托盘退出软件，再双击安装。安装失败时，先卸载旧版（选保留数据），再安装。
 
 **下载或安装被拦时：** 360 等杀毒软件可能会误拦。请选「允许」，或把 MuseCanvas 加入信任；还不行就先退出杀毒软件，装完再打开。
 

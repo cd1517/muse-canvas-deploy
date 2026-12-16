@@ -5,7 +5,7 @@
     "pool": "螺旋池 Spiral Pool (MusePool.exe, Nuitka-compiled modules, PyInstaller bundle), Doubao provider",
     "services": "merge export + Claude history service, web static service, license service (bytecode)",
     "tools": "FFmpeg 8.1 (GPL build, source and build scripts in the same Release)",
-    "web": "infinite-canvas 0.23.7 built frontend",
+    "web": "infinite-canvas 0.23.9 built frontend",
     "publisher": "MusePublisher with portable Python and CreatorHub video adapters; no accounts or browser binary",
     "tts": "Optional voice component, downloaded separately"
   },
@@ -14,11 +14,11 @@
   "name": "MuseCanvas",
   "notes": "Speech transcription included. Voice cloning is available from the audio panel.",
   "package": {
-    "file": "MuseCanvas-0.23.7-fix2.zip",
-    "sizeBytes": 1412394369,
-    "sha256": "555df3da5ad4e884886d3db965f558c31d27e45b7c7cfbba43ab8168e4a20380",
-    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.7-fix2/MuseCanvas-0.23.7-fix2.zip",
-    "layout": "one top-level folder MuseCanvas-0.23.7/; run 双击安装.bat inside it"
+    "file": "MuseCanvas-0.23.9.zip",
+    "sizeBytes": 1444009321,
+    "sha256": "ced70088739880e4fab7bdcc2edb467e0f81160493f2932f04cdd782ad39393d",
+    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9.zip",
+    "layout": "one top-level folder MuseCanvas-0.23.9/; run 双击安装.bat inside it"
   },
   "platform": "windows-x64",
   "ports": {
@@ -32,10 +32,16 @@
     "tts": 18613,
     "protocol": 18611
   },
-  "version": "0.23.7",
+  "version": "0.23.9",
   "validation": "Automated, install, upgrade and signed-package tests passed; real-account generation is for the user to verify.",
   "apiFormats": [
     "anthropic",
     "openai"
-  ]
+  ],
+  "installer": {
+    "file": "MuseCanvas-0.23.9-Setup.exe",
+    "sizeBytes": 1449990081,
+    "sha256": "1b381681303b3c8d0001511281cdd47bdf5b7e3e63e8790985eb5feeac163e7b",
+    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9-Setup.exe"
+  }
 }
