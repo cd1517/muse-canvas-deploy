@@ -12,11 +12,11 @@ QQ 技术交流群：**1137838298**（进群备注「AI时代」）
 
 [ai.fylmlgsb.xyz](https://ai.fylmlgsb.xyz)
 
-**Windows 最新版 0.23.9（12 月 17 日）**：[下载安装包](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9-Setup.exe)，下载后双击就能装。也可以下载 [ZIP 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9/MuseCanvas-0.23.9.zip)，解压后双击 `双击安装.bat`。两个内容一样，下一个就行。
+**Windows 最新版 0.24.0（12 月 17 日）**：[下载安装包](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.0/MuseCanvas-0.24.0-Setup.exe)，下载后双击就能装。也可以下载 [ZIP 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.0/MuseCanvas-0.24.0.zip)，解压后双击 `双击安装.bat`。两个内容一样，下一个就行。
 
-**Mac 最新版 0.23.9（M 芯片）**：[下载](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.23.9-mac-arm64/MuseCanvas-0.23.9-mac-arm64.zip)，解压后双击 `双击安装.command`。
+**Mac 最新版 0.24.0（M 芯片）**：[下载](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.0-mac-arm64/MuseCanvas-0.24.0-mac-arm64.zip)，解压后双击 `双击安装.command`。
 
-全新安装和覆盖升级用同一个包，不需要先装旧版，画布、账号和素材都会保留。更新内容见 [Windows 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.9) 和 [Mac 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.23.9-mac-arm64)。
+全新安装和覆盖升级用同一个包，不需要先装旧版，画布、账号和素材都会保留。更新内容见 [Windows 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.24.0) 和 [Mac 说明](https://github.com/fangrui202575/muse-canvas-deploy/releases/tag/v0.24.0-mac-arm64)。
 
 **升级前：** 等正在跑的任务做完，关掉画布网页，从右下角托盘退出软件，再双击安装。安装失败时，先卸载旧版（选保留数据），再安装。
 
