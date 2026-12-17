@@ -1,4 +1,4 @@
-# MuseCanvas Windows 部署说明 · 0.24.0
+# MuseCanvas Windows 部署说明 · 0.24.1
 
 本版是完整安装包，不依赖旧包。只使用 manifest 指定的 Release 成品，不从源码临时拼装。
 

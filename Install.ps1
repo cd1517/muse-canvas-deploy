@@ -124,7 +124,7 @@ Write-Output '正在校验基础包签名与自动发布组件。'
 $packageVersion = Get-MuseCanvasSignedProgramVersion $source
 $oldVoice = $hadInstall -and (Test-Path -LiteralPath (Join-Path $Destination 'tts'))
 $requireQwenMigration = $false
-if ($oldVoice -and $packageVersion -cin @('0.23.8-test6', '0.23.8-test7', '0.23.8-test8', '0.23.8-test9', '0.23.9-test1', '0.23.9-test2', '0.23.9-test3', '0.23.9-test4', '0.23.9-test5', '0.23.9-test6', '0.23.9-test7', '0.23.9-test8', '0.23.9-test9', '0.23.9-test10', '0.23.9-test11', '0.23.9', '0.23.10-test1', '0.23.10-test2', '0.24.0-test1', '0.24.0')) {
+if ($oldVoice -and $packageVersion -cin @('0.23.8-test6', '0.23.8-test7', '0.23.8-test8', '0.23.8-test9', '0.23.9-test1', '0.23.9-test2', '0.23.9-test3', '0.23.9-test4', '0.23.9-test5', '0.23.9-test6', '0.23.9-test7', '0.23.9-test8', '0.23.9-test9', '0.23.9-test10', '0.23.9-test11', '0.23.9', '0.23.10-test1', '0.23.10-test2', '0.24.0-test1', '0.24.0', '0.24.1')) {
     Assert-InstallOverlayPath $Destination ([IO.Path]::GetPathRoot($Destination))
     $migrationDecision = Invoke-MuseCanvasHiddenCommand $packageNode @($verifyComponents, $source, '--requires-qwen-migration', $Destination)
     # The hidden command returns raw stdout. Allow one line terminator, never extra output.

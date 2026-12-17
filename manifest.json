@@ -5,7 +5,7 @@
     "pool": "螺旋池 Spiral Pool (MusePool.exe, Nuitka-compiled modules, PyInstaller bundle), Doubao provider",
     "services": "merge export + Claude history service, web static service, license service (bytecode)",
     "tools": "FFmpeg 8.1 (GPL build, source and build scripts in the same Release)",
-    "web": "infinite-canvas 0.24.0 built frontend",
+    "web": "infinite-canvas 0.24.1 built frontend",
     "publisher": "MusePublisher with portable Python and CreatorHub video adapters; no accounts or browser binary",
     "tts": "Optional voice component, downloaded separately"
   },
@@ -14,11 +14,11 @@
   "name": "MuseCanvas",
   "notes": "Speech transcription included. Voice cloning is available from the audio panel.",
   "package": {
-    "file": "MuseCanvas-0.24.0.zip",
-    "sizeBytes": 1444154322,
-    "sha256": "f55534adee4c21d61a02c292f14f8c36ce4925c6f032c6c0dbe522be38472041",
-    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.0/MuseCanvas-0.24.0.zip",
-    "layout": "one top-level folder MuseCanvas-0.24.0/; run 双击安装.bat inside it"
+    "file": "MuseCanvas-0.24.1.zip",
+    "sizeBytes": 1444220948,
+    "sha256": "a0de30cfd19659ed8a11349ccba53a148714bb9478e01ed0f4df6d6b76d06c74",
+    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1.zip",
+    "layout": "one top-level folder MuseCanvas-0.24.1/; run 双击安装.bat inside it"
   },
   "platform": "windows-x64",
   "ports": {
@@ -32,16 +32,16 @@
     "tts": 18613,
     "protocol": 18611
   },
-  "version": "0.24.0",
-  "validation": "Automated, install, upgrade and signed-package tests passed; real-account generation is for the user to verify.",
+  "version": "0.24.1",
+  "validation": "Automated and signed-package tests passed; the owner verified the program on a live machine. Installer scripts differ from 0.24.0 only in version lists.",
   "apiFormats": [
     "anthropic",
     "openai"
   ],
   "installer": {
-    "file": "MuseCanvas-0.24.0-Setup.exe",
-    "sizeBytes": 1450135082,
-    "sha256": "3940ac63e34465f6973383449e77fffb7debe7d5d35da4f9e741a76d934175ca",
-    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.0/MuseCanvas-0.24.0-Setup.exe"
+    "file": "MuseCanvas-0.24.1-Setup.exe",
+    "sizeBytes": 1450201708,
+    "sha256": "1c79d99f97e768996ce93062961ebac71951538df8a75af8da252f9759a040d5",
+    "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1-Setup.exe"
   }
 }
