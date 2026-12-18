@@ -18,7 +18,7 @@
     "sizeBytes": 1444220948,
     "sha256": "a0de30cfd19659ed8a11349ccba53a148714bb9478e01ed0f4df6d6b76d06c74",
     "url": "https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1.zip",
-    "layout": "one top-level folder MuseCanvas-0.24.1/; run 双击安装.bat inside it"
+    "layout": "one top-level folder MuseCanvas-0.24.1/; run MuseCanvasSetup.exe inside it"
   },
   "platform": "windows-x64",
   "ports": {

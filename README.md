@@ -12,7 +12,7 @@ QQ 技术交流群：**1137838298**（进群备注「AI时代」）
 
 [ai.fylmlgsb.xyz](https://ai.fylmlgsb.xyz)
 
-**Windows 最新版 0.24.1（12 月 18 日）**：[下载安装包](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1-Setup.exe)，下载后双击就能装。也可以下载 [ZIP 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1.zip)，解压后双击 `双击安装.bat`。两个内容一样，下一个就行。
+**Windows 最新版 0.24.1（12 月 18 日）**：[下载安装包](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1-Setup.exe)，下载后双击就能装。也可以下载 [ZIP 版](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1/MuseCanvas-0.24.1.zip)，解压后双击里面的 `MuseCanvasSetup.exe`。两个内容一样，下一个就行。
 
 **Mac 最新版 0.24.1（M 芯片）**：[下载](https://github.com/fangrui202575/muse-canvas-deploy/releases/download/v0.24.1-mac-arm64/MuseCanvas-0.24.1-mac-arm64.zip)，解压后双击 `双击安装.command`。
 
@@ -44,7 +44,7 @@ QQ 技术交流群：**1137838298**（进群备注「AI时代」）
 ## 手动安装
 
 1. 从本仓库 [Releases](https://github.com/fangrui202575/muse-canvas-deploy/releases) 下载 `MuseCanvas-<版本>.zip`，核对 manifest 的大小和 SHA-256，解压到任意位置（压缩包里只有一个 `MuseCanvas-<版本>` 文件夹，解压到哪都不会散落文件）。
-2. 最简单的方式：打开解压出来的 `MuseCanvas-<版本>` 文件夹，双击 `双击安装.bat`，它会自己判断是新装还是升级；全新安装时会列出磁盘让你选（推荐剩余空间最大的非系统盘），确认后装好并启动。
+2. 最简单的方式：打开解压出来的 `MuseCanvas-<版本>` 文件夹，双击 `MuseCanvasSetup.exe`，它会自己判断是新装还是升级；全新安装时会列出磁盘让你选（推荐剩余空间最大的非系统盘），确认后装好并启动。
 
    想指定安装位置时，在解压目录运行，路径和账号按实际情况修改：
 
